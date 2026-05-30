@@ -22,13 +22,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 # Install dependencies from the lockfile (cached unless lock/pyproject change).
 COPY backend/pyproject.toml backend/uv.lock backend/README.md ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project --no-dev
+RUN uv sync --frozen --no-install-project --no-dev
 
 # App source, then install the project itself.
 COPY backend/src ./src
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev
 
 # Built frontend served as static files from the same process.
 # server.py resolves ./static relative to /app/backend.
