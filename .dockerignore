@@ -5,5 +5,5 @@
 **/.pytest_cache
 backend/static
 .git
-.fly
+.railway
 *.log

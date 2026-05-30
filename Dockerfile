@@ -35,4 +35,5 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY --from=frontend /app/frontend/dist ./static
 
 EXPOSE 8000
-CMD ["uv", "run", "uvicorn", "german_whist.server:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form so $PORT (injected by Railway) is honored; defaults to 8000 locally.
+CMD uv run uvicorn german_whist.server:app --host 0.0.0.0 --port ${PORT:-8000}

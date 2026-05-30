@@ -30,7 +30,7 @@ backend/    FastAPI server + pure rules engine (german_whist package) + pytest
 frontend/   React + Vite client
 shared/     hand-maintained TS mirror of the Pydantic wire contracts
 Dockerfile  multi-stage: builds the frontend, serves it from the FastAPI process
-fly.toml    Fly.io deploy config
+railway.toml Railway deploy config
 ```
 
 The **rules engine** (`backend/src/german_whist/{cards,state,rules}.py`) is pure — no
@@ -99,28 +99,29 @@ uv run pytest
 Room/game state is in-memory behind a `RoomStore` interface (`InMemoryRoomStore`). This is
 sufficient for a single-instance deployment. To scale to multiple instances later, provide
 a Redis-backed `RoomStore` and pin WebSocket sessions — no rewrite of callers required.
-The `fly.toml` keeps a single always-on machine, which the in-memory model requires.
+The `railway.toml` keeps a single always-on instance (`numReplicas = 1`), which the
+in-memory model requires.
 
-## Deploy (Fly.io)
+## Deploy (Railway)
 
 The `Dockerfile` (repo root) builds the frontend and serves it as static files from the
-same FastAPI process that hosts the API and WebSocket — one container, one port (8000).
+same FastAPI process that hosts the API and WebSocket — one container, one port. Railway
+injects a `$PORT` the process binds to; locally it defaults to 8000.
 
 ```bash
-# one-time: install flyctl and authenticate
-fly auth login
+# one-time: install the Railway CLI and authenticate
+npm i -g @railway/cli
+railway login
 
-# first deploy — pick an app name (updates `app` in fly.toml); do NOT provision a DB
-fly launch --copy-config --no-deploy
-fly deploy
-
-# subsequent deploys
-fly deploy
+# from the repo root: create/link a project, then deploy
+railway init
+railway up
 ```
 
 Notes:
 
-- `fly.toml` sets `min_machines_running = 1` and `auto_stop_machines = false` so the
-  single process holding in-memory match state is never evicted mid-game.
-- The same image runs anywhere that supports a persistent process + WebSockets (e.g.
-  Railway): `docker build -t german-whist . && docker run -p 8000:8000 german-whist`.
+- `railway.toml` sets `numReplicas = 1`. The single process holds in-memory match state,
+  so do **not** enable horizontal scaling or app-sleeping in the Railway dashboard —
+  either would drop live rooms mid-game.
+- The same image runs anywhere that supports a persistent process + WebSockets:
+  `docker build -t german-whist . && docker run -p 8000:8000 german-whist`.

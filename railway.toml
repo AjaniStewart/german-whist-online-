@@ -1,0 +1,14 @@
+# Railway deployment for German Whist.
+# A single persistent instance holds all room/game state in memory
+# (FastAPI + WebSockets), so it must never be scaled horizontally or evicted mid-match.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+numReplicas = 1
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10
+healthcheckPath = "/"
+healthcheckTimeout = 30
