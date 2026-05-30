@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -288,6 +288,21 @@ async def _gc_loop() -> None:
 
 # In production the built frontend is copied to ./static and served from the same
 # process. In local dev the frontend runs under Vite, so this directory is absent.
+# We serve hashed build assets from /assets and fall back to index.html for every
+# other path so client-side routes (e.g. the shared /r/<code> links) resolve on a
+# direct visit or refresh.
 _static_dir = Path(__file__).resolve().parent.parent.parent / "static"
 if _static_dir.is_dir():
-    app.mount("/", StaticFiles(directory=str(_static_dir), html=True), name="static")
+    _assets = _static_dir / "assets"
+    if _assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets)), name="assets")
+
+    _index = _static_dir / "index.html"
+
+    @app.get("/{full_path:path}")
+    async def spa_fallback(full_path: str):
+        # API/WS routes are registered above and take precedence over this catch-all.
+        candidate = _static_dir / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(str(candidate))
+        return FileResponse(str(_index))
