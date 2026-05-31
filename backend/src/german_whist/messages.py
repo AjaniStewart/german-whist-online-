@@ -73,6 +73,13 @@ class TrickCard(BaseModel):
     card: str
 
 
+class LastTrick(BaseModel):
+    """The just-resolved trick. Both cards were played openly, so this is public."""
+
+    cards: list[TrickCard]  # exactly 2, leader first
+    winner: Seat
+
+
 class PlayerView(BaseModel):
     """Everything one specific seat is allowed to see. Hidden info is omitted here."""
 
@@ -99,6 +106,7 @@ class PlayerView(BaseModel):
     face_up: str | None  # visible phase-1 stock card
     stock_count: int  # face-down cards remaining
     current_trick: list[TrickCard]
+    last_trick: LastTrick | None  # the trick just resolved, for replaying the outcome
     phase2_won: dict[str, int]  # seat -> phase-2 tricks won this game
     game_over: bool
     game_winner: Seat | None
@@ -179,6 +187,14 @@ def build_player_view(
         face_up=g.face_up.code() if g.face_up else None,
         stock_count=len(g.stock),
         current_trick=[TrickCard(seat=s, card=c.code()) for s, c in g.current_trick],
+        last_trick=(
+            LastTrick(
+                cards=[TrickCard(seat=s, card=c.code()) for s, c in g.last_trick],
+                winner=g.last_trick_winner,
+            )
+            if g.last_trick and g.last_trick_winner is not None
+            else None
+        ),
         phase2_won={str(s): g.phase2_won[s] for s in (0, 1)},
         game_over=game_over,
         game_winner=winner,

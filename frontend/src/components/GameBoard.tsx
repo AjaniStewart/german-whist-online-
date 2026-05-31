@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import type { PlayerView, Suit } from "../types";
 import { CardView } from "./CardView";
 
@@ -9,18 +10,25 @@ const SUIT_NAME: Record<Suit, string> = {
   S: "Spades",
 };
 
+/** Register a board slot element so the animation hook can measure / clone it. */
+export type RegisterSlot = (key: string, el: HTMLElement | null) => void;
+
 export function GameBoard({
   view,
   banner,
   toast,
   onPlay,
   onNextGame,
+  registerSlot,
+  setOverlay,
 }: {
   view: PlayerView;
   banner: string | null;
   toast: string | null;
   onPlay: (card: string) => void;
   onNextGame: () => void;
+  registerSlot: RegisterSlot;
+  setOverlay: (el: HTMLElement | null) => void;
 }) {
   const opp = view.players.find((p) => p.seat !== view.you);
   const me = view.players.find((p) => p.seat === view.you);
@@ -29,6 +37,53 @@ export function GameBoard({
 
   const myTrickCard = view.current_trick.find((t) => t.seat === view.you)?.card;
   const oppTrickCard = view.current_trick.find((t) => t.seat !== view.you)?.card;
+
+  // ---- CSS-driven extras (decoupled from the FLIP flights) ----
+  const [dealing, setDealing] = useState(false);
+  const [flipFaceUp, setFlipFaceUp] = useState(false);
+  const [pulseTricks, setPulseTricks] = useState(false);
+  const prevDealer = useRef<number | null>(null);
+  const prevGameOver = useRef(false);
+  const prevFaceUp = useRef<string | null>(null);
+  const prevTricks = useRef<string>("");
+
+  // Fresh deal: first render, dealer changed, or a new game began.
+  useEffect(() => {
+    const isNewDeal =
+      prevDealer.current === null ||
+      prevDealer.current !== view.dealer ||
+      (prevGameOver.current && !view.game_over);
+    prevDealer.current = view.dealer;
+    prevGameOver.current = view.game_over;
+    if (isNewDeal) {
+      setDealing(true);
+      const t = setTimeout(() => setDealing(false), 13 * 35 + 360);
+      return () => clearTimeout(t);
+    }
+  }, [view.dealer, view.game_over]);
+
+  // Trump / face-up flip when a new face-up card appears.
+  useEffect(() => {
+    if (view.face_up && view.face_up !== prevFaceUp.current) {
+      setFlipFaceUp(true);
+      const t = setTimeout(() => setFlipFaceUp(false), 320);
+      prevFaceUp.current = view.face_up;
+      return () => clearTimeout(t);
+    }
+    prevFaceUp.current = view.face_up;
+  }, [view.face_up]);
+
+  // Pulse the trick tally when it changes (a phase-2 trick was won).
+  useEffect(() => {
+    const sig = `${view.phase2_won[String(view.you)]}-${view.phase2_won[String(1 - view.you)]}`;
+    if (prevTricks.current && prevTricks.current !== sig) {
+      setPulseTricks(true);
+      const t = setTimeout(() => setPulseTricks(false), 460);
+      prevTricks.current = sig;
+      return () => clearTimeout(t);
+    }
+    prevTricks.current = sig;
+  }, [view.phase2_won, view.you]);
 
   return (
     <div className="board">
@@ -56,7 +111,7 @@ export function GameBoard({
         </div>
         <div className="score-cell">
           <span className="score-label">Tricks this game</span>
-          <span className="score-value">
+          <span className={`score-value ${pulseTricks ? "pulse" : ""}`}>
             {view.phase2_won[String(view.you)]} – {view.phase2_won[String(1 - view.you)]}
           </span>
         </div>
@@ -68,7 +123,7 @@ export function GameBoard({
           {opp?.name ?? "Opponent"}{" "}
           {opp && !opp.connected && <em className="muted">(disconnected)</em>}
         </span>
-        <div className="opp-hand">
+        <div className="opp-hand" ref={(el) => registerSlot("opp-hand", el)}>
           {Array.from({ length: view.opponent_card_count }).map((_, i) => (
             <CardView key={i} faceDown size="small" />
           ))}
@@ -81,8 +136,15 @@ export function GameBoard({
           <div className="stock-area">
             <span className="area-label">Stock ({view.stock_count + (view.face_up ? 1 : 0)})</span>
             <div className="stock-cards">
-              <CardView code={view.face_up ?? undefined} faceDown={!view.face_up} />
-              {view.stock_count > 0 && <div className="stock-pile" />}
+              <CardView
+                ref={(el) => registerSlot("stock-faceup", el)}
+                code={view.face_up ?? undefined}
+                faceDown={!view.face_up}
+                className={flipFaceUp ? "flip-in" : ""}
+              />
+              {view.stock_count > 0 && (
+                <div className="stock-pile" ref={(el) => registerSlot("stock-pile", el)} />
+              )}
             </div>
             <span className="muted small">winner takes the face-up card</span>
           </div>
@@ -92,11 +154,19 @@ export function GameBoard({
           <span className="area-label">Trick</span>
           <div className="trick-slots">
             <div className="trick-slot">
-              <CardView code={oppTrickCard} faceDown={!oppTrickCard} />
+              <CardView
+                ref={(el) => registerSlot("opp-trick", el)}
+                code={oppTrickCard}
+                faceDown={!oppTrickCard}
+              />
               <span className="slot-label">{opp?.name}</span>
             </div>
             <div className="trick-slot">
-              <CardView code={myTrickCard} faceDown={!myTrickCard} />
+              <CardView
+                ref={(el) => registerSlot("you-trick", el)}
+                code={myTrickCard}
+                faceDown={!myTrickCard}
+              />
               <span className="slot-label">You</span>
             </div>
           </div>
@@ -117,21 +187,27 @@ export function GameBoard({
       {/* Your hand */}
       <div className="hand-row">
         <span className="area-label">Your hand</span>
-        <div className="hand">
-          {view.your_hand.map((c) => {
+        <div className="hand" ref={(el) => registerSlot("my-hand", el)}>
+          {view.your_hand.map((c, i) => {
             const isLegal = myTurn && legal.has(c);
             return (
               <CardView
                 key={c}
+                ref={(el) => registerSlot(`hand:${c}`, el)}
                 code={c}
                 highlight={isLegal}
                 disabled={!isLegal}
                 onClick={isLegal ? () => onPlay(c) : undefined}
+                className={dealing ? "deal-in" : ""}
+                style={dealing ? { animationDelay: `${i * 35}ms` } : undefined}
               />
             );
           })}
         </div>
       </div>
+
+      {/* Overlay layer for in-flight card clones. */}
+      <div className="anim-layer" ref={setOverlay} />
 
       {toast && <div className="toast">{toast}</div>}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GameSocket } from "../net";
 import type { LobbyView, PlayerView, ServerMessage, SessionInfo } from "../types";
+import { useAnimatedGameState } from "../hooks/useAnimatedGameState";
 import { GameBoard } from "./GameBoard";
 import { Lobby } from "./Lobby";
 
@@ -15,6 +16,11 @@ export function GameView({ session }: { session: SessionInfo }) {
   const [abandoned, setAbandoned] = useState<string | null>(null);
   const sockRef = useRef<GameSocket | null>(null);
   const toastTimer = useRef<number | null>(null);
+
+  const { displayView, registerSlot, setOverlay, requestSnap } =
+    useAnimatedGameState(view);
+  const requestSnapRef = useRef(requestSnap);
+  requestSnapRef.current = requestSnap;
 
   useEffect(() => {
     const handle = (msg: ServerMessage) => {
@@ -38,6 +44,9 @@ export function GameView({ session }: { session: SessionInfo }) {
           setOpponentConnected(msg.connected);
           break;
         case "error":
+          // The server re-sends authoritative state after a rejected play; snap to it
+          // rather than animating a phantom transition.
+          requestSnapRef.current();
           flashToast(msg.message);
           break;
         case "room_abandoned":
@@ -55,7 +64,13 @@ export function GameView({ session }: { session: SessionInfo }) {
       toastTimer.current = window.setTimeout(() => setToast(null), 3500);
     }
 
-    const sock = new GameSocket(session.code, session.token, handle, setStatus);
+    // A (re)connect triggers a fresh request_snapshot; apply it without animating.
+    const handleStatus = (s: ConnStatus) => {
+      if (s !== "open") requestSnapRef.current();
+      setStatus(s);
+    };
+
+    const sock = new GameSocket(session.code, session.token, handle, handleStatus);
     sockRef.current = sock;
     sock.connect();
     return () => sock.close();
@@ -87,7 +102,7 @@ export function GameView({ session }: { session: SessionInfo }) {
     );
   }
 
-  if (!view) {
+  if (!displayView) {
     return <div className="card-panel">Connecting to room {session.code}…</div>;
   }
 
@@ -98,11 +113,13 @@ export function GameView({ session }: { session: SessionInfo }) {
 
   return (
     <GameBoard
-      view={view}
+      view={displayView}
       banner={banner}
       toast={toast}
       onPlay={(card) => sockRef.current?.send({ type: "play_card", card })}
       onNextGame={() => sockRef.current?.send({ type: "next_game" })}
+      registerSlot={registerSlot}
+      setOverlay={setOverlay}
     />
   );
 }

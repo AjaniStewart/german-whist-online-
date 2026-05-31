@@ -24,6 +24,11 @@ export interface TrickCard {
   card: string;
 }
 
+export interface LastTrick {
+  cards: TrickCard[]; // exactly 2, leader first
+  winner: Seat;
+}
+
 export interface PlayerView {
   type: "snapshot";
   you: Seat;
@@ -44,6 +49,7 @@ export interface PlayerView {
   face_up: string | null;
   stock_count: number;
   current_trick: TrickCard[];
+  last_trick: LastTrick | null;
   phase2_won: Record<string, number>;
   game_over: boolean;
   game_winner: Seat | null;

@@ -8,6 +8,7 @@ export type {
   LobbyView,
   PlayerSummary,
   TrickCard,
+  LastTrick,
   ErrorMsg,
   OpponentConnectionMsg,
   RoomFullMsg,

@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import type { Suit } from "../types";
 
 const SUIT_SYMBOL: Record<Suit, string> = { C: "♣", D: "♦", H: "♥", S: "♠" };
@@ -17,23 +18,41 @@ export function parseCard(code: string): { rank: string; suit: Suit } {
   return { rank: RANK_LABEL[rankChar] ?? rankChar, suit };
 }
 
-export function CardView({
-  code,
-  onClick,
-  disabled,
-  highlight,
-  size = "normal",
-  faceDown = false,
-}: {
-  code?: string;
-  onClick?: () => void;
-  disabled?: boolean;
-  highlight?: boolean;
-  size?: "normal" | "small";
-  faceDown?: boolean;
-}) {
+export const CardView = forwardRef<
+  HTMLElement,
+  {
+    code?: string;
+    onClick?: () => void;
+    disabled?: boolean;
+    highlight?: boolean;
+    size?: "normal" | "small";
+    faceDown?: boolean;
+    /** Extra classes (e.g. animation classes) and inline style for animations. */
+    className?: string;
+    style?: React.CSSProperties;
+  }
+>(function CardView(
+  {
+    code,
+    onClick,
+    disabled,
+    highlight,
+    size = "normal",
+    faceDown = false,
+    className = "",
+    style,
+  },
+  ref,
+) {
   if (faceDown || !code) {
-    return <div className={`card card-back ${size}`} aria-hidden />;
+    return (
+      <div
+        ref={ref as React.Ref<HTMLDivElement>}
+        className={`card card-back ${size} ${className}`.trim()}
+        style={style}
+        aria-hidden
+      />
+    );
   }
   const { rank, suit } = parseCard(code);
   const cls = [
@@ -43,14 +62,17 @@ export function CardView({
     onClick ? "playable" : "",
     disabled ? "disabled" : "",
     highlight ? "legal" : "",
+    className,
   ]
     .filter(Boolean)
     .join(" ");
 
   return (
     <button
+      ref={ref as React.Ref<HTMLButtonElement>}
       type="button"
       className={cls}
+      style={style}
       onClick={onClick}
       disabled={disabled || !onClick}
       aria-label={`${rank} of ${suit}`}
@@ -68,4 +90,4 @@ export function CardView({
       </span>
     </button>
   );
-}
+});
