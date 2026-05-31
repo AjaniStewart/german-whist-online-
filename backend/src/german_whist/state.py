@@ -33,6 +33,11 @@ class GameState:
     phase: int = 1  # 1 or 2
     current_trick: list[tuple[Seat, Card]] = field(default_factory=list)
     phase2_won: dict[Seat, int] = field(default_factory=lambda: {0: 0, 1: 0})
+    # The just-resolved trick (both cards, leader first) and its winner. Set when a
+    # trick completes, cleared on the next (incomplete) play. Lets a client replay the
+    # resolution the atomic engine would otherwise never expose. Both cards are public.
+    last_trick: list[tuple[Seat, Card]] = field(default_factory=list)
+    last_trick_winner: Seat | None = None
 
     def opponent_of(self, seat: Seat) -> Seat:
         return other_seat(seat)

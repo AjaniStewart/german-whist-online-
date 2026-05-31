@@ -230,6 +230,39 @@ def test_full_game_scores_13_phase2_tricks_and_has_a_winner():
     assert state.phase2_won[winner] > state.phase2_won[1 - winner]
 
 
+# ------------------------------------------------------- last-trick exposure
+
+def test_last_trick_recorded_on_resolution_and_cleared_on_next_play():
+    # Hearts led, trump spades. Leader's Ace beats the follower's King, so seat 0 wins.
+    # Stock has cards so the phase-1 draw resolves cleanly.
+    state = make_state(
+        trump=S,
+        hands={0: [card("AH")], 1: [card("KH")]},
+        led=card("AH"),
+        leader=0,
+        to_play=1,
+        stock=[card("2C"), card("3C")],
+        face_up=card("9D"),
+    )
+    # Before completion the led card sits in current_trick; no resolution yet.
+    assert state.last_trick == []
+    assert state.last_trick_winner is None
+
+    resolved = play_card(state, 1, card("KH"))
+    assert resolved.last_trick == [(0, card("AH")), (1, card("KH"))]
+    assert resolved.last_trick_winner == 0
+    assert resolved.current_trick == []  # trick cleared atomically
+    # Winner took the face-up card, loser drew the next stock card.
+    assert card("9D") in resolved.hands[0]
+    assert card("2C") in resolved.hands[1]
+
+    # The winner now leads; an incomplete play clears the stale last_trick.
+    after_lead = play_card(resolved, 0, resolved.hands[0][0])
+    assert after_lead.last_trick == []
+    assert after_lead.last_trick_winner is None
+    assert len(after_lead.current_trick) == 1
+
+
 # ----------------------------------------------------- dealer alternation / match
 
 

@@ -102,3 +102,22 @@ def test_hidden_information_never_leaks_and_illegal_move_rejected():
             )
             assert {"seat": 1, "card": bob_card} in after0["current_trick"]
             assert after0["to_play"] == 0  # now Alice responds
+
+            # --- Completing the trick exposes a redaction-safe last_trick. ---
+            alice_resp = view0["your_hand"][0]  # Alice is void, any card is legal
+            ws0.send_json({"type": "play_card", "card": alice_resp})
+            resolved = read_until_pred(
+                ws0,
+                lambda m: m.get("type") == "snapshot" and m["last_trick"],
+                what="snapshot-with-last-trick",
+            )
+            lt = resolved["last_trick"]
+            assert {"seat": 1, "card": bob_card} in lt["cards"]
+            assert {"seat": 0, "card": alice_resp} in lt["cards"]
+            assert len(lt["cards"]) == 2
+            assert lt["winner"] == 1  # a diamond lead beats an off-suit club discard
+            assert resolved["current_trick"] == []  # trick cleared after resolution
+            # Still no leak: only the one diamond Bob actually played is now public.
+            blob = json.dumps(resolved)
+            leaked = [d for d in diamond_codes() if d != bob_card and d in blob]
+            assert leaked == [], f"leaked unseen opponent cards {leaked}"

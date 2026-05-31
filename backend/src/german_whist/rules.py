@@ -146,6 +146,9 @@ def play_card(state: GameState, seat: Seat, card: Card) -> GameState:
     s.current_trick.append((seat, card))
 
     if len(s.current_trick) < 2:
+        # No resolution this play — don't let a stale completed trick linger.
+        s.last_trick = []
+        s.last_trick_winner = None
         s.to_play = other_seat(seat)
         return s
 
@@ -153,6 +156,9 @@ def play_card(state: GameState, seat: Seat, card: Card) -> GameState:
     led_suit = s.current_trick[0][1].suit
     winner = trick_winner(led_suit, s.trump, s.current_trick)
     loser = other_seat(winner)
+    # Record the resolved trick (public info) before clearing, so clients can replay it.
+    s.last_trick = list(s.current_trick)
+    s.last_trick_winner = winner
 
     if s.phase == 1:
         # Winner takes the face-up card; loser takes the next face-down card; flip next.

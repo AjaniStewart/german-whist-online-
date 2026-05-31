@@ -293,10 +293,12 @@ button.secondary {
   border-radius: 18px;
   background: rgba(0, 0, 0, 0.3);
   font-weight: 600;
+  transition: background 0.25s ease, transform 0.25s ease, color 0.25s ease;
 }
 .turn-pill.your-turn {
   background: var(--gold);
   color: #4a3b00;
+  transform: scale(1.06);
 }
 
 .gameover {
@@ -389,6 +391,82 @@ button.secondary {
 .card-back {
   background: repeating-linear-gradient(45deg, #1b3c8a, #1b3c8a 6px, #2a4ea0 6px, #2a4ea0 12px);
   border: 2px solid #fff;
+}
+
+/* ---- Animations ---- */
+/* Fixed overlay that holds in-flight card clones above the board (below toast=50). */
+.anim-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+}
+/* A card clone in flight. Positioned via inline left/top; moved via transform. */
+.card.flying {
+  position: fixed;
+  margin: 0;
+  pointer-events: none;
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+  will-change: transform, opacity;
+}
+/* New cards arriving into a hand / the flipped trump, revealed with a quick flip. */
+.card.flip-in {
+  animation: cardFlip 0.28s ease-out;
+}
+@keyframes cardFlip {
+  from {
+    transform: rotateY(90deg);
+    opacity: 0.3;
+  }
+  to {
+    transform: rotateY(0);
+    opacity: 1;
+  }
+}
+/* Staggered entrance for a freshly dealt hand (delay set inline per card). */
+.card.deal-in {
+  animation: dealIn 0.32s ease-out both;
+}
+@keyframes dealIn {
+  from {
+    transform: translateY(26px) scale(0.92);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+/* Pulse the winning side / a score that just changed. */
+.trick-won {
+  animation: trickPulse 0.45s ease-out;
+}
+.score-value.pulse {
+  animation: trickPulse 0.45s ease-out;
+}
+@keyframes trickPulse {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+    filter: drop-shadow(0 0 6px var(--gold));
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.flying,
+  .card.flip-in,
+  .card.deal-in,
+  .trick-won,
+  .score-value.pulse,
+  .turn-pill {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* ---- Toast ---- */
